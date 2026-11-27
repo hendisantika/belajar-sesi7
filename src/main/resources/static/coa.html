@@ -1,0 +1,121 @@
+<!doctype html>
+<html lang="id">
+<head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>Chart of Accounts</title>
+    <style>
+        :root { --bg: #f6f7f9; --fg: #1f2933; --muted: #616e7c; --line: #d9dee4; --accent: #2563eb; --danger: #b42318; }
+        * { box-sizing: border-box; }
+        body { margin: 0; font: 15px/1.5 system-ui, -apple-system, "Segoe UI", sans-serif; background: var(--bg); color: var(--fg); }
+        main { max-width: 760px; margin: 0 auto; padding: 32px 16px; }
+        header { display: flex; justify-content: space-between; align-items: center; gap: 12px; margin-bottom: 16px; }
+        h1 { font-size: 22px; margin: 0; }
+        button { font: inherit; border: 1px solid var(--accent); background: var(--accent); color: #fff; padding: 6px 14px; border-radius: 6px; cursor: pointer; }
+        button.secondary { background: #fff; color: var(--accent); }
+        form { display: grid; gap: 10px; background: #fff; border: 1px solid var(--line); border-radius: 8px; padding: 16px; margin-bottom: 16px; }
+        form[hidden] { display: none; }
+        label { display: grid; gap: 4px; font-weight: 600; font-size: 13px; }
+        input, select { font: inherit; padding: 6px 8px; border: 1px solid var(--line); border-radius: 6px; }
+        .actions { display: flex; gap: 8px; }
+        [role=alert] { color: var(--danger); background: #fef3f2; border: 1px solid #fecdca; padding: 8px 12px; border-radius: 6px; margin-bottom: 16px; }
+        [role=alert]:empty { display: none; }
+        table { width: 100%; border-collapse: collapse; background: #fff; border: 1px solid var(--line); border-radius: 8px; overflow: hidden; }
+        th, td { text-align: left; padding: 8px 12px; border-bottom: 1px solid var(--line); }
+        th { font-size: 12px; text-transform: uppercase; color: var(--muted); }
+        td.inactive { color: var(--muted); }
+    </style>
+</head>
+<body>
+<main>
+    <header>
+        <h1>Chart of Accounts</h1>
+        <button type="button" id="btn-add">Tambah akun</button>
+    </header>
+
+    <div role="alert" id="error"></div>
+
+    <form id="form-account" hidden>
+        <label>Kode akun <input id="code" name="code" required maxlength="20"></label>
+        <label>Nama akun <input id="name" name="name" required maxlength="100"></label>
+        <label>Tipe akun
+            <select id="type" name="type">
+                <option value="ASSET">ASSET</option>
+                <option value="LIABILITY">LIABILITY</option>
+                <option value="EQUITY">EQUITY</option>
+                <option value="REVENUE">REVENUE</option>
+                <option value="EXPENSE">EXPENSE</option>
+            </select>
+        </label>
+        <div class="actions">
+            <button type="submit">Simpan</button>
+            <button type="button" class="secondary" id="btn-cancel">Batal</button>
+        </div>
+    </form>
+
+    <table aria-label="Daftar akun">
+        <thead>
+        <tr><th>Akun</th><th>Tipe</th><th>Status</th></tr>
+        </thead>
+        <tbody id="rows"></tbody>
+    </table>
+</main>
+
+<script>
+    const API = '/api/v1/accounts';
+    const form = document.getElementById('form-account');
+    const errorBox = document.getElementById('error');
+    const rows = document.getElementById('rows');
+
+    async function loadAccounts() {
+        const res = await fetch(`${API}?size=200&sort=code`);
+        const data = await res.json();
+        rows.replaceChildren(...data.content.map(a => {
+            const tr = document.createElement('tr');
+            const cells = [`${a.code} - ${a.name}`, a.type, a.active ? 'Aktif' : 'Nonaktif'];
+            cells.forEach(text => {
+                const td = document.createElement('td');
+                td.textContent = text;
+                if (!a.active) td.className = 'inactive';
+                tr.appendChild(td);
+            });
+            return tr;
+        }));
+    }
+
+    document.getElementById('btn-add').addEventListener('click', () => {
+        errorBox.textContent = '';
+        form.hidden = false;
+        document.getElementById('code').focus();
+    });
+
+    document.getElementById('btn-cancel').addEventListener('click', () => {
+        form.reset();
+        form.hidden = true;
+    });
+
+    form.addEventListener('submit', async (e) => {
+        e.preventDefault();
+        errorBox.textContent = '';
+        const payload = Object.fromEntries(new FormData(form));
+        const res = await fetch(API, {
+            method: 'POST',
+            headers: {'Content-Type': 'application/json'},
+            body: JSON.stringify(payload)
+        });
+        if (res.ok) {
+            form.reset();
+            form.hidden = true;
+            await loadAccounts();
+            return;
+        }
+        const problem = await res.json().catch(() => ({}));
+        errorBox.textContent = problem.errors?.length
+            ? `${problem.detail}: ${problem.errors.join(', ')}`
+            : (problem.detail || `Gagal menyimpan akun (HTTP ${res.status})`);
+    });
+
+    loadAccounts().catch(() => errorBox.textContent = 'Gagal memuat daftar akun');
+</script>
+</body>
+</html>

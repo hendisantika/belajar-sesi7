@@ -31,7 +31,7 @@ public class AccountService {
     @Transactional
     public AccountResponse create(CreateAccountRequest req) {
         if (accounts.existsByCode(req.code())) {
-            throw new DuplicateResourceException("Akun dengan kode " + req.code() + " sudah ada");
+            throw new DuplicateResourceException("Kode akun " + req.code() + " sudah digunakan");
         }
         if (req.parentCode() != null && !req.parentCode().isBlank() && !accounts.existsByCode(req.parentCode())) {
             throw new ResourceNotFoundException("Akun induk " + req.parentCode() + " tidak ditemukan");

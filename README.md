@@ -23,6 +23,8 @@ Implementasi **Sesi 07 – Automated Testing with JUnit, Mockito & Testcontainer
 | 6    | `GET /api/v1/reports/trial-balance?asOf`                        | Neraca saldo                                     |
 | 6    | `POST /api/v1/periods/{yyyy-MM}/lock`                           | Kunci periode; posting ke periode terkunci 409  |
 
+Halaman web Chart of Accounts tersedia di `http://localhost:8080/accounts` (HTML + vanilla JS yang memanggil API di atas).
+
 Error memakai `ProblemDetail` (`detail`, dan `errors` untuk validasi).
 
 ## Migrasi Flyway
@@ -52,6 +54,27 @@ Docker wajib tersedia (Testcontainers).
 ./mvnw verify -Dit.test=CucumberSuiteIT                         # skenario BDD saja
 ./mvnw verify -Dit.test=CucumberSuiteIT -Dcucumber.filter.tags="@posting"
 ./mvnw verify -Dit.test=CucumberSuiteIT -Dcucumber.filter.tags="@api-pw"   # TC-01 & TC-02 Playwright
+./mvnw verify -Dit.test=CucumberSuiteIT -Dcucumber.filter.tags="@ui"       # UI Playwright (browser Chromium)
+```
+
+### Playwright UI (`@ui`)
+
+Secara default skenario UI menguji halaman `/accounts` dari aplikasi yang dijalankan `@SpringBootTest`.
+Browser Chromium otomatis diunduh saat pertama kali dipakai, atau bisa diunduh manual:
+
+```bash
+./mvnw exec:java -Dexec.mainClass=com.microsoft.playwright.CLI -Dexec.args="install --with-deps"
+
+export UI_BASE_URL=http://localhost:3000            # opsional: uji frontend lain yang sudah berjalan
+HEADED=true ./mvnw verify -Dit.test=CucumberSuiteIT -Dcucumber.filter.tags="@ui"   # lihat browser
+PWDEBUG=1   ./mvnw verify -Dit.test=CucumberSuiteIT -Dcucumber.filter.tags="@ui"   # Playwright Inspector
+
+# Buka trace skenario: timeline, screenshot, DOM, network, console
+./mvnw exec:java -Dexec.mainClass=com.microsoft.playwright.CLI \
+    -Dexec.args="show-trace target/traces/Kode_akun_duplikat_ditolak.zip"
+
+# Rekam interaksi manual menjadi kode locator
+./mvnw exec:java -Dexec.mainClass=com.microsoft.playwright.CLI -Dexec.args="codegen http://localhost:8080/accounts"
 ```
 
 Laporan:
@@ -59,3 +82,4 @@ Laporan:
 - `target/surefire-reports/`: unit test
 - `target/failsafe-reports/`: API test & BDD
 - `target/cucumber-report.html`: laporan skenario BDD
+- `target/traces/*.zip`: trace Playwright per skenario UI

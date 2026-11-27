@@ -1,5 +1,6 @@
 package id.autochem.belajarsesi7.bdd;
 
+import id.autochem.belajarsesi7.e2e.UiWorld;
 import id.autochem.belajarsesi7.e2e.api.ApiWorld;
 import id.autochem.belajarsesi7.journal.repository.JournalEntryRepository;
 import id.autochem.belajarsesi7.journal.service.JournalService;
@@ -33,5 +34,11 @@ public class BddTestConfiguration {
     @ScenarioScope                                            // data per skenario
     ApiWorld apiWorld() {
         return new ApiWorld();
+    }
+
+    @Bean
+    @ScenarioScope                                            // page & context browser per skenario
+    UiWorld uiWorld() {
+        return new UiWorld();
     }
 }

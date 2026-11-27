@@ -1,1 +1,9 @@
-services: { }
+services:
+  postgres:
+    image: 'postgres:16-alpine'
+    environment:
+      - 'POSTGRES_DB=akuntansi'
+      - 'POSTGRES_USER=akuntansi'
+      - 'POSTGRES_PASSWORD=akuntansi'
+    ports:
+      - '5432'

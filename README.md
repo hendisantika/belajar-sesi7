@@ -126,3 +126,22 @@ Laporan:
 - `target/failsafe-reports/`: API test & BDD
 - `target/cucumber-report.html`: laporan skenario BDD
 - `target/traces/*.zip`: trace Playwright per skenario UI
+
+### Code coverage (JaCoCo)
+
+JaCoCo memasang agent ke Surefire & Failsafe secara otomatis, jadi tidak perlu perintah tambahan:
+
+```bash
+./mvnw test                  # coverage unit test saja
+./mvnw verify                # coverage unit + integration test (dan gabungannya)
+open target/site/jacoco-merged/index.html     # macOS; Linux: xdg-open
+```
+
+| Laporan | Sumber data | Dibuat oleh |
+|---|---|---|
+| `target/site/jacoco/index.html` | unit test (`jacoco.exec`) | `./mvnw test` |
+| `target/site/jacoco-it/index.html` | integration/API/BDD test (`jacoco-it.exec`) | `./mvnw verify` |
+| `target/site/jacoco-merged/index.html` | gabungan keduanya (`jacoco-merged.exec`) | `./mvnw verify` |
+
+Setiap laporan juga tersedia dalam format `jacoco.xml` (untuk SonarQube/CI) dan `jacoco.csv`.
+Main class `BelajarSesi7Application` dikecualikan dari laporan.

@@ -29,6 +29,9 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.assertj.core.api.Assertions.tuple;
 import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.BDDMockito.given;
+import static org.mockito.BDDMockito.then;
+import static org.mockito.BDDMockito.willThrow;
 import static org.mockito.Mockito.doThrow;
 import static org.mockito.Mockito.inOrder;
 import static org.mockito.Mockito.never;
@@ -148,6 +151,69 @@ class PostingServiceTest {
         inOrder.verify(ledger, times(2)).save(any());            // 4. tulis baris ledger
         inOrder.verify(idempotencyKeys).save(any(IdempotencyKey.class)); // 5. simpan key paling akhir
         inOrder.verifyNoMoreInteractions();                      // tidak ada panggilan lain setelahnya
+    }
+
+    // ---------------------------------------------------------------------
+    // Gaya BDDMockito: given / willReturn / willThrow / then().should()
+    // Isinya sama dengan Mockito klasik, hanya penamaannya mengikuti
+    // struktur given-when-then sehingga test lebih mudah dibaca.
+    // ---------------------------------------------------------------------
+
+    @Test
+    void bdd_jurnal_seimbang_diposting_ke_ledger() {
+        // given
+        JournalEntry e = approvedEntry()
+                .debit("1101", "300000")
+                .credit("4101", "300000")
+                .build();
+        given(entries.findByIdForUpdate(1L)).willReturn(Optional.of(e));   // = when(...).thenReturn(...)
+
+        // when
+        var result = service.post(1L, "budi", "key-bdd");
+
+        // then
+        assertThat(result.status()).isEqualTo(JournalStatus.POSTED);
+        then(periods).should().ensureOpen(e.getDate());                     // = verify(periods).ensureOpen(...)
+        then(ledger).should(times(2)).save(any());                          // = verify(ledger, times(2)).save(...)
+        then(idempotencyKeys).should().save(any(IdempotencyKey.class));
+    }
+
+    @Test
+    void bdd_menolak_posting_ke_periode_terkunci() {
+        // given
+        JournalEntry e = approvedEntry()
+                .debit("1101", "100000")
+                .credit("4101", "100000")
+                .build();
+        given(entries.findByIdForUpdate(1L)).willReturn(Optional.of(e));
+        willThrow(new PeriodLockedException(YearMonth.from(e.getDate())))   // = doThrow(...).when(periods)...
+                .given(periods).ensureOpen(e.getDate());
+
+        // when + then
+        assertThatThrownBy(() -> service.post(1L, "budi"))
+                .isInstanceOf(PeriodLockedException.class);
+        then(ledger).should(never()).save(any());                           // = verify(ledger, never()).save(...)
+    }
+
+    @Test
+    void bdd_request_ulang_tidak_menyentuh_ledger_dan_periode() {
+        // given
+        JournalEntry e = approvedEntry()
+                .debit("1101", "100000")
+                .credit("4101", "100000")
+                .build();
+        given(entries.findByIdForUpdate(1L)).willReturn(Optional.of(e));
+        given(idempotencyKeys.findById("key-ulang"))
+                .willReturn(Optional.of(new IdempotencyKey("key-ulang", 1L)));
+
+        // when
+        service.post(1L, "budi", "key-ulang");
+
+        // then
+        then(ledger).shouldHaveNoInteractions();                            // = verifyNoInteractions(ledger)
+        then(periods).shouldHaveNoInteractions();
+        then(idempotencyKeys).should().findById("key-ulang");
+        then(idempotencyKeys).shouldHaveNoMoreInteractions();               // = verifyNoMoreInteractions(...): save() tidak dipanggil
     }
 
     @Test

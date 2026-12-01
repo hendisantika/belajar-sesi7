@@ -45,7 +45,19 @@ V3_27112026_2035__seed_chart_of_accounts.sql
 
 ## Test
 
-Docker wajib tersedia (Testcontainers).
+Prasyarat:
+
+1. Docker wajib tersedia (Testcontainers).
+2. Browser Chromium untuk Playwright harus diunduh **sekali per mesin/CI** sebelum `./mvnw verify`.
+   Tanpa langkah ini skenario `@ui` gagal dengan error `Executable doesn't exist at .../ms-playwright/chromium_headless_shell-XXXX/...`.
+
+```bash
+./mvnw exec:java -Dexec.mainClass=com.microsoft.playwright.CLI -Dexec.args="install chromium"
+# Linux/CI (Ubuntu): sekalian pasang dependency OS
+./mvnw exec:java -Dexec.mainClass=com.microsoft.playwright.CLI -Dexec.args="install --with-deps chromium"
+```
+
+Ulangi perintah ini setiap kali versi Playwright di `pom.xml` dinaikkan, karena tiap versi butuh build Chromium yang berbeda.
 
 ```bash
 ./mvnw verify                                                   # unit (Surefire, *Test) + IT/API/BDD (Failsafe, *IT)
@@ -60,11 +72,9 @@ Docker wajib tersedia (Testcontainers).
 ### Playwright UI (`@ui`)
 
 Secara default skenario UI menguji halaman `/accounts` dari aplikasi yang dijalankan `@SpringBootTest`.
-Browser Chromium otomatis diunduh saat pertama kali dipakai, atau bisa diunduh manual:
+Pastikan Chromium sudah diunduh (lihat prasyarat di bagian [Test](#test)).
 
 ```bash
-./mvnw exec:java -Dexec.mainClass=com.microsoft.playwright.CLI -Dexec.args="install --with-deps"
-
 export UI_BASE_URL=http://localhost:3000            # opsional: uji frontend lain yang sudah berjalan
 HEADED=true ./mvnw verify -Dit.test=CucumberSuiteIT -Dcucumber.filter.tags="@ui"   # lihat browser
 PWDEBUG=1   ./mvnw verify -Dit.test=CucumberSuiteIT -Dcucumber.filter.tags="@ui"   # Playwright Inspector

@@ -146,11 +146,11 @@ open target/site/jacoco-merged/index.html     # macOS; Linux: xdg-open
 Setiap laporan juga tersedia dalam format `jacoco.xml` (untuk SonarQube/CI) dan `jacoco.csv`.
 Main class `BelajarSesi7Application` dikecualikan dari laporan.
 
-**Batas minimum 90%.** Pada `./mvnw verify`, goal `jacoco:check` menggagalkan build bila coverage
-instruction, line, atau branch di bawah 90%. Pengecekan dilakukan dua kali: untuk unit test saja (`check-unit`)
+**Batas minimum 99%.** Pada `./mvnw verify`, goal `jacoco:check` menggagalkan build bila coverage
+instruction, line, atau branch di bawah 99%. Pengecekan dilakukan dua kali: untuk unit test saja (`check-unit`)
 dan untuk gabungan unit + IT (`check-merged`). Batasnya bisa diubah lewat property `jacoco.minimum`:
 
 ```bash
-./mvnw verify -Djacoco.minimum=0.95     # naikkan sementara menjadi 95%
+./mvnw verify -Djacoco.minimum=0.90     # longgarkan sementara menjadi 90%
 ./mvnw verify -Djacoco.skip=true        # lewati JaCoCo (mis. saat menjalankan satu test saja)
 ```

@@ -32,8 +32,8 @@
         <cucumber.version>8.1.0</cucumber.version>
         <playwright.version>1.65.1</playwright.version>
         <jacoco.version>0.8.16</jacoco.version>
-        <!-- batas minimum coverage (0.90 = 90%) untuk instruction, line & branch -->
-        <jacoco.minimum>0.90</jacoco.minimum>
+        <!-- batas minimum coverage (0.99 = 99%) untuk instruction, line & branch -->
+        <jacoco.minimum>0.99</jacoco.minimum>
     </properties>
     <dependencyManagement>
         <dependencies>

@@ -2,10 +2,12 @@ package id.autochem.belajarsesi7.journal.api;
 
 import id.autochem.belajarsesi7.common.error.ResourceNotFoundException;
 import id.autochem.belajarsesi7.journal.model.JournalStatus;
+import id.autochem.belajarsesi7.journal.service.InvalidJournalException;
 import id.autochem.belajarsesi7.journal.service.JournalService;
 import id.autochem.belajarsesi7.journal.service.JournalStateException;
 import id.autochem.belajarsesi7.journal.service.PostingService;
 import id.autochem.belajarsesi7.journal.service.UnbalancedJournalException;
+import id.autochem.belajarsesi7.period.service.PeriodLockedException;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.webmvc.test.autoconfigure.WebMvcTest;
@@ -15,6 +17,7 @@ import org.springframework.test.web.servlet.MockMvc;
 
 import java.math.BigDecimal;
 import java.time.LocalDate;
+import java.time.YearMonth;
 import java.util.List;
 
 import static org.hamcrest.Matchers.containsString;
@@ -153,5 +156,23 @@ class JournalControllerTest {
         mvc.perform(post("/api/v1/journals/5/post"))
                 .andExpect(status().isOk());
         verify(posting).post(5L, "accountant", null);
+    }
+
+    @Test
+    void akun_tidak_aktif_menghasilkan_400_dari_invalid_journal() throws Exception {
+        when(journals.create(any())).thenThrow(new InvalidJournalException("Akun 1101 tidak aktif"));
+
+        mvc.perform(post("/api/v1/journals").contentType(MediaType.APPLICATION_JSON).content(VALID_BODY))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.detail").value("Akun 1101 tidak aktif"));
+    }
+
+    @Test
+    void posting_ke_periode_terkunci_menghasilkan_409() throws Exception {
+        when(posting.post(5L, "accountant", null)).thenThrow(new PeriodLockedException(YearMonth.of(2026, 10)));
+
+        mvc.perform(post("/api/v1/journals/5/post"))
+                .andExpect(status().isConflict())
+                .andExpect(jsonPath("$.detail").value(containsString("2026-10")));
     }
 }

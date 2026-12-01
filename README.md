@@ -69,6 +69,39 @@ Ulangi perintah ini setiap kali versi Playwright di `pom.xml` dinaikkan, karena 
 ./mvnw verify -Dit.test=CucumberSuiteIT -Dcucumber.filter.tags="@ui"       # UI Playwright (browser Chromium)
 ```
 
+### Contoh Mockito
+
+Unit test berjalan tanpa Docker/database. Semua dependency diganti mock.
+
+```bash
+./mvnw test -Dtest=PostingServiceTest                                   # satu kelas
+./mvnw test -Dtest='PostingServiceTest#bdd_*'                           # contoh BDDMockito saja
+./mvnw test -Dtest=PeriodServiceTest                                    # contoh @Spy
+```
+
+| Fitur | Test | Isi contoh |
+|---|---|---|
+| `@Mock` + `@InjectMocks`, `when`/`thenReturn`, `doThrow`, `verify`, `times`, `never` | `PostingServiceTest` (`menolak_*`, `jurnal_seimbang_*`) | Mockito murni dengan `MockitoExtension`, tanpa Spring |
+| `@MockitoBean` + MockMvc | `AccountControllerTest` | Mock service di dalam slice test `@WebMvcTest` (pengganti `@MockBean` sejak Spring Boot 3.4) |
+| `ArgumentCaptor` | `PostingServiceTest#baris_ledger_yang_disimpan_sesuai_baris_jurnal`, `#idempotency_key_disimpan_*` | Memeriksa isi objek yang dikirim ke mock (`@Captor` + `getAllValues()`, `ArgumentCaptor.forClass` + `getValue()`) |
+| `InOrder` | `PostingServiceTest#posting_dijalankan_dengan_urutan_yang_benar` | Urutan panggilan lintas mock: lock jurnal, cek idempotency, `ensureOpen`, `ledger.save`, simpan key |
+| BDDMockito | `PostingServiceTest#bdd_*` | `given`/`willReturn`, `willThrow().given()`, `then().should()`, `shouldHaveNoInteractions`, `shouldHaveNoMoreInteractions` |
+| `@Spy` (partial mock) | `PeriodServiceTest` | Kode asli tetap berjalan, hanya `isLocked()` yang di-stub dengan `doReturn().when(spy)` |
+
+Padanan Mockito klasik dan BDDMockito:
+
+| Mockito klasik | BDDMockito |
+|---|---|
+| `when(x).thenReturn(y)` | `given(x).willReturn(y)` |
+| `doThrow(e).when(mock).m()` | `willThrow(e).given(mock).m()` |
+| `verify(mock).m()` | `then(mock).should().m()` |
+| `verify(mock, never()).m()` | `then(mock).should(never()).m()` |
+| `verifyNoInteractions(mock)` | `then(mock).shouldHaveNoInteractions()` |
+| `verifyNoMoreInteractions(mock)` | `then(mock).shouldHaveNoMoreInteractions()` |
+
+Catatan untuk `@Spy`: stub dengan `doReturn(x).when(spy).method()`, bukan `when(spy.method()).thenReturn(x)`.
+Bentuk kedua sudah menjalankan method asli saat stubbing.
+
 ### Playwright UI (`@ui`)
 
 Secara default skenario UI menguji halaman `/accounts` dari aplikasi yang dijalankan `@SpringBootTest`.

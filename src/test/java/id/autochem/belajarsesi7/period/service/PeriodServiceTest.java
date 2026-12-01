@@ -13,9 +13,12 @@ import java.time.LocalDate;
 import java.time.YearMonth;
 import java.util.Optional;
 
+import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatCode;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
+import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyString;
+import static org.mockito.ArgumentMatchers.argThat;
 import static org.mockito.Mockito.doReturn;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
@@ -82,5 +85,35 @@ class PeriodServiceTest {
 
         verify(service).isLocked(PERIODE);
         verify(periods, never()).findByPeriod(anyString());
+    }
+
+    @Test
+    void lock_periode_baru_dibuat_lalu_dikunci() {
+        when(periods.findByPeriod("2026-11")).thenReturn(Optional.empty());
+        when(periods.save(any(AccountingPeriod.class))).thenAnswer(inv -> inv.getArgument(0));
+
+        service.lock(PERIODE, "supervisor");
+
+        verify(periods).save(argThat(p ->
+                p.getPeriod().equals("2026-11") && p.isLocked() && "supervisor".equals(p.getLockedBy())));
+    }
+
+    @Test
+    void lock_periode_yang_sudah_terkunci_tetap_terkunci_oleh_user_pertama() {
+        AccountingPeriod locked = AccountingPeriod.open(PERIODE);
+        locked.lock("supervisor");
+        when(periods.findByPeriod("2026-11")).thenReturn(Optional.of(locked));
+
+        service.lock(PERIODE, "admin");      // idempotent: tidak error, tidak menimpa
+
+        assertThat(locked.getLockedBy()).isEqualTo("supervisor");
+        verify(periods, never()).save(any());
+    }
+
+    @Test
+    void periode_belum_pernah_dibuat_dianggap_terbuka() {
+        when(periods.findByPeriod("2026-11")).thenReturn(Optional.empty());
+
+        assertThatCode(() -> service.ensureOpen(TANGGAL)).doesNotThrowAnyException();
     }
 }

@@ -11,6 +11,7 @@ import java.math.BigDecimal;
 import java.time.LocalDate;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 /**
  * Created by IntelliJ IDEA.
@@ -49,7 +50,8 @@ class JournalRulesTest {
             "   0, 1000, true",
             "   0,    0, false",
             "1000, 1000, false",
-            "-500,    0, false"
+            "-500,    0, false",
+            "   0, -500, false"
     })
     void satu_baris_hanya_debit_atau_kredit(String debit, String credit, boolean expected) {
         JournalLine line = new JournalLine(kas, new BigDecimal(debit), new BigDecimal(credit));
@@ -68,5 +70,24 @@ class JournalRulesTest {
         assertThat(j.getStatus()).isEqualTo(JournalStatus.POSTED);
         assertThat(j.getPostedBy()).isEqualTo("budi");
         assertThat(j.getPostedAt()).isNotNull();
+    }
+
+    @Test
+    void debit_atau_kredit_null_dianggap_nol() {
+        JournalLine line = new JournalLine(kas, null, null);
+
+        assertThat(line.getDebit()).isEqualByComparingTo(BigDecimal.ZERO);
+        assertThat(line.getCredit()).isEqualByComparingTo(BigDecimal.ZERO);
+        assertThat(line.isValidSide()).isFalse();
+    }
+
+    @Test
+    void posting_jurnal_yang_belum_approved_ditolak_oleh_model() {
+        JournalEntry j = JournalEntry.draft("JV-T", LocalDate.now());
+
+        assertThatThrownBy(() -> j.markPosted("budi"))
+                .isInstanceOf(IllegalStateException.class)
+                .hasMessageContaining("APPROVED");
+        assertThat(j.isPosted()).isFalse();
     }
 }

@@ -1,5 +1,6 @@
 package id.autochem.belajarsesi7.journal.service;
 
+import id.autochem.belajarsesi7.common.error.ResourceNotFoundException;
 import id.autochem.belajarsesi7.journal.model.IdempotencyKey;
 import id.autochem.belajarsesi7.journal.model.JournalEntry;
 import id.autochem.belajarsesi7.journal.model.JournalStatus;
@@ -256,6 +257,46 @@ class PostingServiceTest {
 
         service.post(1L, "budi", "key-123");
 
+        verify(ledger, never()).save(any());
+        verify(periods, never()).ensureOpen(any());
+    }
+
+    @Test
+    void jurnal_tidak_ditemukan() {
+        when(entries.findByIdForUpdate(99L)).thenReturn(Optional.empty());
+
+        assertThatThrownBy(() -> service.post(99L, "budi"))
+                .isInstanceOf(ResourceNotFoundException.class)
+                .hasMessageContaining("99");
+    }
+
+    @Test
+    void idempotency_key_milik_jurnal_lain_ditolak() {
+        JournalEntry e = approvedEntry()
+                .debit("1101", "100000")
+                .credit("4101", "100000")
+                .build();
+        when(entries.findByIdForUpdate(1L)).thenReturn(Optional.of(e));
+        when(idempotencyKeys.findById("key-x")).thenReturn(Optional.of(new IdempotencyKey("key-x", 2L)));
+
+        assertThatThrownBy(() -> service.post(1L, "budi", "key-x"))
+                .isInstanceOf(JournalStateException.class)
+                .hasMessageContaining("jurnal lain");
+        verify(ledger, never()).save(any());
+    }
+
+    @Test
+    void jurnal_yang_sudah_posted_tidak_diposting_ulang() {
+        JournalEntry e = approvedEntry()
+                .debit("1101", "100000")
+                .credit("4101", "100000")
+                .build();
+        e.markPosted("budi");
+        when(entries.findByIdForUpdate(1L)).thenReturn(Optional.of(e));
+
+        var result = service.post(1L, "andi");
+
+        assertThat(result.status()).isEqualTo(JournalStatus.POSTED);
         verify(ledger, never()).save(any());
         verify(periods, never()).ensureOpen(any());
     }

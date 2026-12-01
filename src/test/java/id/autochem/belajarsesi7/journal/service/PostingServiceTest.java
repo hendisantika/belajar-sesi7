@@ -13,6 +13,7 @@ import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.ArgumentCaptor;
 import org.mockito.Captor;
+import org.mockito.InOrder;
 import org.mockito.InjectMocks;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
@@ -29,6 +30,7 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.assertj.core.api.Assertions.tuple;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.doThrow;
+import static org.mockito.Mockito.inOrder;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.times;
 import static org.mockito.Mockito.verify;
@@ -126,6 +128,26 @@ class PostingServiceTest {
         IdempotencyKey saved = keyCaptor.getValue();   // satu panggilan -> getValue()
         assertThat(saved.getKey()).isEqualTo("key-abc");
         assertThat(saved.getJournalId()).isEqualTo(42L);
+    }
+
+    @Test
+    void posting_dijalankan_dengan_urutan_yang_benar() {
+        JournalEntry e = approvedEntry()
+                .debit("1101", "200000")
+                .credit("4101", "200000")
+                .build();
+        when(entries.findByIdForUpdate(1L)).thenReturn(Optional.of(e));
+
+        service.post(1L, "budi", "key-order");
+
+        // InOrder hanya memeriksa mock yang didaftarkan di sini, lintas beberapa mock sekaligus
+        InOrder inOrder = inOrder(entries, idempotencyKeys, periods, ledger);
+        inOrder.verify(entries).findByIdForUpdate(1L);           // 1. kunci jurnal dulu
+        inOrder.verify(idempotencyKeys).findById("key-order");   // 2. cek request ganda
+        inOrder.verify(periods).ensureOpen(e.getDate());         // 3. periode harus terbuka SEBELUM menulis ledger
+        inOrder.verify(ledger, times(2)).save(any());            // 4. tulis baris ledger
+        inOrder.verify(idempotencyKeys).save(any(IdempotencyKey.class)); // 5. simpan key paling akhir
+        inOrder.verifyNoMoreInteractions();                      // tidak ada panggilan lain setelahnya
     }
 
     @Test

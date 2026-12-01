@@ -5,22 +5,28 @@ import id.autochem.belajarsesi7.journal.model.JournalEntry;
 import id.autochem.belajarsesi7.journal.model.JournalStatus;
 import id.autochem.belajarsesi7.journal.repository.IdempotencyKeyRepository;
 import id.autochem.belajarsesi7.journal.repository.JournalEntryRepository;
+import id.autochem.belajarsesi7.ledger.model.LedgerEntry;
 import id.autochem.belajarsesi7.ledger.repository.LedgerRepository;
 import id.autochem.belajarsesi7.period.service.PeriodLockedException;
 import id.autochem.belajarsesi7.period.service.PeriodService;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
+import org.mockito.ArgumentCaptor;
+import org.mockito.Captor;
 import org.mockito.InjectMocks;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
 
+import java.math.BigDecimal;
 import java.time.YearMonth;
+import java.util.List;
 import java.util.Optional;
 
 import static id.autochem.belajarsesi7.journal.service.JournalEntryFixture.approvedEntry;
 import static id.autochem.belajarsesi7.journal.service.JournalEntryFixture.draftEntry;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
+import static org.assertj.core.api.Assertions.tuple;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.doThrow;
 import static org.mockito.Mockito.never;
@@ -46,6 +52,9 @@ class PostingServiceTest {
     @Mock PeriodService periods;
     @Mock IdempotencyKeyRepository idempotencyKeys;
     @InjectMocks PostingService service;
+
+    // Gaya 1: captor sebagai field, dibuat otomatis oleh MockitoExtension (aman untuk tipe generik)
+    @Captor ArgumentCaptor<LedgerEntry> ledgerCaptor;
 
     @Test
     void menolak_jurnal_tidak_seimbang() {
@@ -73,6 +82,50 @@ class PostingServiceTest {
         assertThat(result.status()).isEqualTo(JournalStatus.POSTED);
         verify(ledger, times(2)).save(any());
         verify(idempotencyKeys).save(any(IdempotencyKey.class));
+    }
+
+    @Test
+    void baris_ledger_yang_disimpan_sesuai_baris_jurnal() {
+        JournalEntry e = approvedEntry()
+                .debit("1101", "750000")
+                .credit("4101", "750000")
+                .build();
+        when(entries.findByIdForUpdate(1L)).thenReturn(Optional.of(e));
+
+        service.post(1L, "budi");
+
+        // Tangkap SEMUA argumen yang dikirim ke ledger.save(...), bukan sekadar any()
+        verify(ledger, times(2)).save(ledgerCaptor.capture());
+        List<LedgerEntry> saved = ledgerCaptor.getAllValues();
+
+        assertThat(saved)
+                .allSatisfy(le -> {
+                    assertThat(le.getJournal()).isSameAs(e);
+                    assertThat(le.getDate()).isEqualTo(e.getDate());
+                })
+                .extracting(le -> le.getAccount().getCode(), LedgerEntry::getDebit, LedgerEntry::getCredit)
+                .containsExactly(
+                        tuple("1101", new BigDecimal("750000"), BigDecimal.ZERO),
+                        tuple("4101", BigDecimal.ZERO, new BigDecimal("750000")));
+    }
+
+    @Test
+    void idempotency_key_disimpan_dengan_key_dan_journal_id_yang_benar() {
+        JournalEntry e = approvedEntry()
+                .debit("1101", "100000")
+                .credit("4101", "100000")
+                .build();
+        when(entries.findByIdForUpdate(42L)).thenReturn(Optional.of(e));
+
+        service.post(42L, "budi", "key-abc");
+
+        // Gaya 2: captor lokal lewat ArgumentCaptor.forClass(...)
+        ArgumentCaptor<IdempotencyKey> keyCaptor = ArgumentCaptor.forClass(IdempotencyKey.class);
+        verify(idempotencyKeys).save(keyCaptor.capture());
+
+        IdempotencyKey saved = keyCaptor.getValue();   // satu panggilan -> getValue()
+        assertThat(saved.getKey()).isEqualTo("key-abc");
+        assertThat(saved.getJournalId()).isEqualTo(42L);
     }
 
     @Test

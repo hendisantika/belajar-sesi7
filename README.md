@@ -1,5 +1,7 @@
 # belajar-sesi7
 
+[![CI](https://github.com/hendisantika/belajar-sesi7/actions/workflows/ci.yml/badge.svg)](https://github.com/hendisantika/belajar-sesi7/actions/workflows/ci.yml)
+
 Implementasi **Sesi 07 – Automated Testing with JUnit, Mockito & Testcontainers**: API akuntansi sederhana
 (Spring Boot 4, PostgreSQL, Flyway) beserta regression test suite-nya.
 

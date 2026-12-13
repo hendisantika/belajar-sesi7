@@ -1,0 +1,30 @@
+version: 2
+updates:
+  # Dependensi Maven (pom.xml)
+  - package-ecosystem: maven
+    directory: /
+    schedule:
+      interval: daily
+      time: "05:00"
+      timezone: Asia/Jakarta
+    open-pull-requests-limit: 10
+    commit-message:
+      prefix: "chore(deps)"
+    groups:
+      spring-boot:
+        patterns:
+          - "org.springframework.boot*"
+      cucumber:
+        patterns:
+          - "io.cucumber*"
+
+  # Versi action di .github/workflows
+  - package-ecosystem: github-actions
+    directory: /
+    schedule:
+      interval: daily
+      time: "05:00"
+      timezone: Asia/Jakarta
+    open-pull-requests-limit: 10
+    commit-message:
+      prefix: "ci(deps)"

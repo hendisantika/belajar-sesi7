@@ -30,7 +30,7 @@
         <java.version>25</java.version>
         <rest-assured.version>7.0.0</rest-assured.version>
         <cucumber.version>8.1.0</cucumber.version>
-        <playwright.version>1.65.2</playwright.version>
+        <playwright.version>1.66.0</playwright.version>
         <jacoco.version>0.8.16</jacoco.version>
         <!-- batas minimum coverage (0.99 = 99%) untuk instruction, line & branch -->
         <jacoco.minimum>0.99</jacoco.minimum>

@@ -28,7 +28,7 @@
     </scm>
     <properties>
         <java.version>25</java.version>
-        <rest-assured.version>7.0.0</rest-assured.version>
+        <rest-assured.version>7.0.1</rest-assured.version>
         <cucumber.version>8.1.0</cucumber.version>
         <playwright.version>1.65.2</playwright.version>
         <jacoco.version>0.8.16</jacoco.version>
